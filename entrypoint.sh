@@ -18,6 +18,9 @@ if [[ -n "$INPUT_TEAM_ID" ]]; then
   request_url="$request_url&teamId=$INPUT_TEAM_ID"
 fi
 
+# Save the original URL so we can reset pagination later
+original_request_url="$request_url"
+
 echo "::debug::Retrieving Deployments from: $request_url"
 
 while [ "$deployment_ready" = false ]; do
@@ -36,7 +39,8 @@ while [ "$deployment_ready" = false ]; do
 
   if [[ $exit_status -ne 0 ]]; then
     echo "::warning::Failed to get deployment from: $request_url"
-    break
+    sleep "$INPUT_DELAY"
+    continue
   fi
 
   error_code=$(echo "$response" | jq -r '.error.code')
@@ -87,7 +91,10 @@ EOF
       request_url="$request_url&until=$next"
     fi
   else
-    break
+    # No more pages — reset to the first page and re-poll
+    request_url="$original_request_url"
+    sleep "$INPUT_DELAY"
+    continue
   fi
 
   # Sleep for a short interval to avoid spamming requests
